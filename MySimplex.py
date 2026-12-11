@@ -130,34 +130,3 @@ class SensitiveAnalysis():
             
         return (self.C_B@self.B_inv@self.new_b, RHS)
 
-
-def main():
-    # ===== 测试用例：Wyndor =====
-    # max Z = 3x1 + 5x2
-    # s.t. x1 <= 4 ; 2x2 <= 12 ; 3x1 + 2x2 <= 18
-    c = [3, 5]
-    A = [[1, 0], [0, 2], [3, 2]]
-    b = [4, 12, 18]
-
-    # ---- 第 1 段：求解原问题 ----
-    model = SimplexMethod(c, A, b)
-    Z, xB = model.seek_optimal_solution()
-    print("原问题 Z =", Z, "   (预期 36)")
-    print("原问题基变量值 =", xB, "   (预期 [2 6 2])")
-    print()
-
-    # ---- 第 2 段：灵敏度分析，看影子价格 ----
-    sa = SensitiveAnalysis(model)
-    print("影子价格 =", sa.shadowprice, "   (预期 [0 1.5 1])")
-    print()
-
-    # ---- 第 3 段：change_b，把 b2 从 12 改成 24 ----
-    new_Z, new_xB = sa.change_b([4, 24, 18])
-    print("改 b 后 Z =", new_Z, "   (预期 45)")
-    print("改 b 后基变量值 =", new_xB, "   (预期 [4 9 6])")
-
-
-
-if __name__=="__main__":
-    main()
-         
