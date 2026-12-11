@@ -74,10 +74,90 @@ class SimplexMethod():
             C_B[leaving_basic_index]=C_slckadded[entering_basic_index]
         
         Z_optimal=C_B@X_B
-        
+        self.B=B
         Basic_Variable_Value=X_B
+        self.B_inv=B_inv
+        self.C_B=C_B
+        self.Row_0=Row_0
+        return (Z_optimal, Basic_Variable_Value)
+
+class SensitiveAnalysis():    
+    def __init__(self, InstanceSimplexMethod):
         
-        return Z_optimal, Basic_Variable_Value
+        self.finaltable_Z=InstanceSimplexMethod.seek_optimal_solution()[0]
+        self.finaltable_BV=InstanceSimplexMethod.seek_optimal_solution()[1]
+        self.coeff_obj=InstanceSimplexMethod.coeff_obj
+        self.B=InstanceSimplexMethod.B
+        self.B_inv=InstanceSimplexMethod.B_inv
+        self.C_B=InstanceSimplexMethod.C_B
+        self.Row_0=InstanceSimplexMethod.Row_0
+        self.A_original=InstanceSimplexMethod.A_original
+        #set up
+        self.C_slckadded=np.concatenate([InstanceSimplexMethod.coeff_obj, InstanceSimplexMethod.initcoeffslck])
+        self.shadowprice=self.C_B@self.B_inv
+        #shadowprice
+        self.A=InstanceSimplexMethod.coeff_csrt
+    def change_b(self, new_b: list[int]):
+        self.new_b=np.array(new_b)
+        
+        
+        while True:
+            
+            self.B_inv=np.linalg.inv(self.B)
+            RHS=self.B_inv@self.new_b
+            min_b=0
+            for i, b in enumerate(RHS):
+                if b<0:
+                    if min_b>b:
+                        leaving_basic_index_1=i
+                        min_b=b
+            if min_b==0:
+                break
+            A_slckadded=np.hstack([self.B_inv@self.A, self.B_inv])
+            min_ratio=10**8
+            for j, x in enumerate(A_slckadded[leaving_basic_index_1]):
+                if x<0:
+                    if abs(self.Row_0[j]/x)<min_ratio:
+                        min_ratio=x
+                        entering_basic_index_1=j
+            if min_ratio==10**8:
+                return "Feasible Bound is not Bouneded"
+            self.B[:, leaving_basic_index_1]=self.A_original[:, entering_basic_index_1]
+            self.C_B[leaving_basic_index_1]=self.C_slckadded[entering_basic_index_1]
+            
+            Row_0=np.concatenate([self.C_B@self.B_inv@self.A-self.coeff_obj, self.C_B@self.B_inv])
+            
+            
+        return (self.C_B@self.B_inv@self.new_b, RHS)
 
 
-        
+def main():
+    # ===== 测试用例：Wyndor =====
+    # max Z = 3x1 + 5x2
+    # s.t. x1 <= 4 ; 2x2 <= 12 ; 3x1 + 2x2 <= 18
+    c = [3, 5]
+    A = [[1, 0], [0, 2], [3, 2]]
+    b = [4, 12, 18]
+
+    # ---- 第 1 段：求解原问题 ----
+    model = SimplexMethod(c, A, b)
+    Z, xB = model.seek_optimal_solution()
+    print("原问题 Z =", Z, "   (预期 36)")
+    print("原问题基变量值 =", xB, "   (预期 [2 6 2])")
+    print()
+
+    # ---- 第 2 段：灵敏度分析，看影子价格 ----
+    sa = SensitiveAnalysis(model)
+    print("影子价格 =", sa.shadowprice, "   (预期 [0 1.5 1])")
+    print()
+
+    # ---- 第 3 段：change_b，把 b2 从 12 改成 24 ----
+    new_Z, new_xB = sa.change_b([4, 24, 18])
+    print("改 b 后 Z =", new_Z, "   (预期 45)")
+    print("改 b 后基变量值 =", new_xB, "   (预期 [4 9 6])")
+
+
+
+if __name__=="__main__":
+    main()
+         
