@@ -118,14 +118,14 @@ class SensitiveAnalysis():
             for j, x in enumerate(A_slckadded[leaving_basic_index_1]):
                 if x<0:
                     if abs(self.Row_0[j]/x)<min_ratio:
-                        min_ratio=x
+                        min_ratio=abs(self.Row_0[j] /x)
                         entering_basic_index_1=j
             if min_ratio==10**8:
                 return "Feasible Bound is not Bouneded"
             self.B[:, leaving_basic_index_1]=self.A_original[:, entering_basic_index_1]
             self.C_B[leaving_basic_index_1]=self.C_slckadded[entering_basic_index_1]
             
-            Row_0=np.concatenate([self.C_B@self.B_inv@self.A-self.coeff_obj, self.C_B@self.B_inv])
+            self.Row_0=np.concatenate([self.C_B@self.B_inv@self.A-self.coeff_obj, self.C_B@self.B_inv])
             
             
         return (self.C_B@self.B_inv@self.new_b, RHS)
