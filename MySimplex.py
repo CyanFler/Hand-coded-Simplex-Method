@@ -44,7 +44,8 @@ class SimplexMethod():
             
             
              
-            X_B=B_inv@self.upbound                  # uodate Basic Variable Value
+            X_B=B_inv@self.upbound
+            self.X_B=X_B                  # uodate Basic Variable Value
             Row_0=np.concatenate([C_B@B_inv@A-self.coeff_obj, C_B@B_inv])
             min_coeff=0
             for i, coeff in enumerate(Row_0):       # select entering basic variable
@@ -77,7 +78,7 @@ class SimplexMethod():
         
         Z_optimal=C_B@X_B
         self.B=B
-        Basic_Variable_Value=[f"X_{i}={x}" for i, x in zip(pointer_basic, X_B)]
+        Basic_Variable_Value=[f"X_{i+1}={x}" for i, x in zip(pointer_basic, X_B)]
         self.B_inv=B_inv
         self.C_B=C_B
         self.Row_0=Row_0
@@ -101,7 +102,11 @@ class SensitiveAnalysis():
         #shadowprice
         self.A=InstanceSimplexMethod.coeff_csrt
         self.pointer_basic=InstanceSimplexMethod.pointer_basic
-    def change_b(self, new_b: list[int]):
+        self.upbound=InstanceSimplexMethod.upbound
+        self.RHS=InstanceSimplexMethod.X_B
+    
+    
+    def change_b_optimal(self, new_b: list[int]):
         self.new_b=np.array(new_b)
         
         
@@ -131,6 +136,39 @@ class SensitiveAnalysis():
             self.C_B[leaving_basic_index_1]=self.C_slckadded[entering_basic_index_1]
             self.pointer_basic[leaving_basic_index_1] = entering_basic_index_1
             
-        Basic_Variable_Value=[f"X_{i}={x}" for i, x in zip(self.pointer_basic, RHS)]
+        Basic_Variable_Value=[f"X_{i+1}={x}" for i, x in zip(self.pointer_basic, RHS)]
             
         return (self.C_B@self.B_inv@self.new_b, Basic_Variable_Value)
+    
+    def change_b_allowable_range(self):
+        
+        
+        allowable_range=[]
+        for i in range(len(self.RHS)):
+            delta_b=np.array([np.linspace(0, 0, 10**5) for _ in self.RHS])
+            delta_b[i]=np.linspace(-10**4, 10**4, 10**5)
+            
+            delta_RHS=self.B_inv@delta_b
+            index=[0 for _ in self.RHS]
+            for j in range(len(self.RHS)):
+                if np.where(delta_RHS[j]>-self.RHS[j])[0][0]==0:
+                    index[j]=-np.where(delta_RHS[j]>-self.RHS[j])[0][-1]
+                else:
+                    index[j]=np.where(delta_RHS[j]>-self.RHS[j])[0][0]
+            
+            max_x=0
+            min_x=10**5
+            for x in index:
+                if x>0:
+                    max_x=max(x, max_x)
+                else:
+                    min_x=min(abs(x), min_x)
+            allowable_range.append((self.upbound[i]+delta_b[i][max_x],self.upbound[i]+delta_b[i][min_x]))
+        return allowable_range
+
+# def main():
+# test LP problem
+        
+
+# if __name__ =="__main__":
+#     main()
