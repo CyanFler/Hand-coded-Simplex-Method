@@ -70,15 +70,18 @@ class SimplexMethod():
                 return "Feasible Region is Unbounded"            
                                                     # update B
             B[:, leaving_basic_index]=self.A_original[:, entering_basic_index]
+            
                                                     # update C_B
+            pointer_basic[leaving_basic_index] = entering_basic_index
             C_B[leaving_basic_index]=C_slckadded[entering_basic_index]
         
         Z_optimal=C_B@X_B
         self.B=B
-        Basic_Variable_Value=X_B
+        Basic_Variable_Value=[f"X_{i}={x}" for i, x in zip(pointer_basic, X_B)]
         self.B_inv=B_inv
         self.C_B=C_B
         self.Row_0=Row_0
+        self.pointer_basic=pointer_basic
         return (Z_optimal, Basic_Variable_Value)
 
 class SensitiveAnalysis():    
@@ -97,6 +100,7 @@ class SensitiveAnalysis():
         self.shadowprice=self.C_B@self.B_inv
         #shadowprice
         self.A=InstanceSimplexMethod.coeff_csrt
+        self.pointer_basic=InstanceSimplexMethod.pointer_basic
     def change_b(self, new_b: list[int]):
         self.new_b=np.array(new_b)
         
@@ -105,6 +109,7 @@ class SensitiveAnalysis():
             
             self.B_inv=np.linalg.inv(self.B)
             RHS=self.B_inv@self.new_b
+            self.Row_0=np.concatenate([self.C_B@self.B_inv@self.A-self.coeff_obj, self.C_B@self.B_inv])
             min_b=0
             for i, b in enumerate(RHS):
                 if b<0:
@@ -124,9 +129,8 @@ class SensitiveAnalysis():
                 return "Feasible Bound is not Bouneded"
             self.B[:, leaving_basic_index_1]=self.A_original[:, entering_basic_index_1]
             self.C_B[leaving_basic_index_1]=self.C_slckadded[entering_basic_index_1]
+            self.pointer_basic[leaving_basic_index_1] = entering_basic_index_1
             
-            self.Row_0=np.concatenate([self.C_B@self.B_inv@self.A-self.coeff_obj, self.C_B@self.B_inv])
+        Basic_Variable_Value=[f"X_{i}={x}" for i, x in zip(self.pointer_basic, RHS)]
             
-            
-        return (self.C_B@self.B_inv@self.new_b, RHS)
-
+        return (self.C_B@self.B_inv@self.new_b, Basic_Variable_Value)
